@@ -1,0 +1,19 @@
+[remap]
+
+importer="mp3"
+type="AudioStreamMP3"
+uid="uid://b3hc5mnm4eh0o"
+path="res://.godot/imported/passi (1).mp3-9707fe1b49876b7a79944c44970b6825.mp3str"
+
+[deps]
+
+source_file="res://Musica&Sfx/passi (1).mp3"
+dest_files=["res://.godot/imported/passi (1).mp3-9707fe1b49876b7a79944c44970b6825.mp3str"]
+
+[params]
+
+loop=false
+loop_offset=0
+bpm=0
+beat_count=0
+bar_beats=4

@@ -1,0 +1,19 @@
+[remap]
+
+importer="mp3"
+type="AudioStreamMP3"
+uid="uid://7mjdw2tvd215"
+path="res://.godot/imported/cella che chiude.mp3-333155d169b6a2e14379f96481cbf3b0.mp3str"
+
+[deps]
+
+source_file="res://Musica&Sfx/cella che chiude.mp3"
+dest_files=["res://.godot/imported/cella che chiude.mp3-333155d169b6a2e14379f96481cbf3b0.mp3str"]
+
+[params]
+
+loop=false
+loop_offset=0
+bpm=0
+beat_count=0
+bar_beats=4

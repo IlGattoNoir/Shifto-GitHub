@@ -1,0 +1,19 @@
+[remap]
+
+importer="mp3"
+type="AudioStreamMP3"
+uid="uid://dehb48tm7ot5m"
+path="res://.godot/imported/risposta errata.mp3-e1fa780167b10dd4e0e3e66087a026e7.mp3str"
+
+[deps]
+
+source_file="res://Musica&Sfx/risposta errata.mp3"
+dest_files=["res://.godot/imported/risposta errata.mp3-e1fa780167b10dd4e0e3e66087a026e7.mp3str"]
+
+[params]
+
+loop=false
+loop_offset=0
+bpm=0
+beat_count=0
+bar_beats=4

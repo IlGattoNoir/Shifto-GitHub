@@ -1,0 +1,15 @@
+# Godot 4 generated files
+.godot/
+/android/
+/export_credentials.cfg
+
+# Local builds and archives
+/build/
+*.zip
+*.rar
+*.exe
+*.pck
+*.tmp
+*.log
+Thumbs.db
+.DS_Store
