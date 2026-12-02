@@ -1,39 +1,40 @@
 extends Node
 
-# La simulazione resta nel World2D originale. Piccole viewport
-# catturano soltanto i monitor; undici ritagli visivi vengono riposizionati.
-# Non sposta corpi, celle, marker, percorsi o animazioni originali.
+# Le catture usano mondi 2D indipendenti e copie soltanto grafiche.
+# La simulazione e i percorsi rimangono nella scena originale.
 @export var abilitato: bool = true
 
-const LIVELLI_MONITOR: int = 1022 # layer visivi 2-10, riservati alle catture
-const LIVELLO_VISTA: int = 1
 
 # Ritagli in coordinate originali di Main, ricavati dagli atlas reali.
 # 0 triangolo, 1 angolo, 2 condotto, 3/4/5 celle, 6 esterno,
 # 7 uscita, 8 scatole, 9 corridoio, 10 armadietti. Include un margine trasparente di 2 px.
 const RETTANGOLI = [
-	Rect2(554, 152, 196, 196),
+	Rect2(512, 129, 250, 250),
+	Rect2(112, 187, 69, 231),
+	Rect2(236, 359, 200, 72),
+	Rect2(914, 24, 81, 211),
+	Rect2(1028, 24, 81, 211),
+	Rect2(1138, 24, 81, 211),
+	Rect2(362, 71, 174, 177),
+	Rect2(168, 2, 177, 177),
+	Rect2(230, 191, 141, 140),
+	Rect2(659, 40, 218, 169),
+	Rect2(802, 248, 212, 212),
+]
+# Destinazioni disgiunte anche quando le sagome vengono scambiate.
+# La zona centrale termina sopra la testa del guardiano in panoramica.
+const POSTI = [
+	Rect2(554, 174, 196, 172),
 	Rect2(112, 187, 69, 231),
 	Rect2(236, 359, 200, 72),
 	Rect2(915, 24, 81, 211),
 	Rect2(1029, 24, 81, 211),
 	Rect2(1139, 24, 81, 211),
-	Rect2(362, 71, 174, 177),
-	Rect2(160, 2, 185, 177),
+	Rect2(372, 71, 164, 177),
+	Rect2(168, 2, 177, 177),
 	Rect2(230, 191, 141, 140),
-	Rect2(635, 0, 260, 202),
-	Rect2(781, 244, 216, 216),
-]
-# Le sagome originali sono trasparenti, ma due rettangoli di ingombro
-# si sfiorano. Restringi solo lo spazio di destinazione dell'esterno.
-const POSTI = [
-	Rect2(554, 152, 196, 196), Rect2(112, 187, 69, 231),
-	Rect2(236, 359, 200, 72), Rect2(915, 24, 81, 211),
-	Rect2(1029, 24, 81, 211), Rect2(1139, 24, 81, 211),
-	Rect2(372, 71, 164, 177), Rect2(168, 2, 177, 177),
-	Rect2(230, 191, 141, 140),
-	Rect2(635, 0, 260, 202),
-	Rect2(781, 244, 216, 216),
+	Rect2(635, 2, 260, 170),
+	Rect2(802, 248, 212, 212),
 ]
 const NOMI = [
 	"Entrate_Progione", "Angolo", "Condotto", "Interno_Celle",
@@ -49,21 +50,100 @@ var catture: Dictionary = {}
 var zone_cattura: Dictionary = {}
 var viste: Array[Sprite2D] = []
 var destinazioni: Array[int] = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
-var maschera_originale: int = 0
-var livello_main_originale: int = 0
 var attivo: bool = false
+var copie_grafiche: Dictionary = {}
+var colori_originali: Dictionary = {}
+var clic_originali: Dictionary = {}
 
 
 func _ready() -> void:
-	maschera_originale = get_viewport().canvas_cull_mask
-	livello_main_originale = main.visibility_layer
+	# Aggiorna le copie dopo gli script dei detenuti e dei monitor.
+	process_priority = 100
 
 
-func _imposta_livello(nodo: Node, livello: int) -> void:
-	if nodo is CanvasItem:
-		(nodo as CanvasItem).visibility_layer = livello
-	for figlio in nodo.get_children():
-		_imposta_livello(figlio, livello)
+func _process(_delta: float) -> void:
+	if attivo:
+		_sincronizza_copie()
+
+
+func _crea_copia(originale: Node, genitore: Node) -> void:
+	# Niente script, audio, collisioni o logica duplicata.
+	var copia: CanvasItem
+	if originale is AnimatedSprite2D or originale is Sprite2D:
+		copia = Sprite2D.new()
+	elif originale is Control:
+		copia = Control.new()
+		(copia as Control).mouse_filter = Control.MOUSE_FILTER_IGNORE
+	elif originale is CharacterBody2D or originale is Node2D:
+		if originale is CollisionObject2D and not (originale is CharacterBody2D):
+			return
+		if originale is CollisionShape2D or originale is Marker2D:
+			return
+		copia = Node2D.new()
+	else:
+		return
+
+	genitore.add_child(copia)
+	copie_grafiche[originale] = copia
+	for figlio in originale.get_children():
+		_crea_copia(figlio, copia)
+
+
+func _sincronizza_copie() -> void:
+	for chiave in copie_grafiche:
+		var originale: CanvasItem = chiave as CanvasItem
+		var copia: CanvasItem = copie_grafiche[chiave] as CanvasItem
+		if not is_instance_valid(originale) or not is_instance_valid(copia):
+			continue
+
+		copia.visible = originale.visible
+		# L'alpha azzerato riguarda soltanto la rappresentazione originale.
+		copia.modulate = colori_originali.get(originale, originale.modulate)
+		copia.self_modulate = originale.self_modulate
+		copia.z_index = originale.z_index
+		copia.z_as_relative = originale.z_as_relative
+		copia.show_behind_parent = originale.show_behind_parent
+		copia.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		copia.material = originale.material
+		copia.use_parent_material = originale.use_parent_material
+
+		if originale is Node2D and copia is Node2D:
+			(copia as Node2D).transform = (originale as Node2D).transform
+		elif originale is Control and copia is Control:
+			var controllo: Control = originale as Control
+			var duplicato: Control = copia as Control
+			duplicato.size = controllo.size
+			duplicato.position = controllo.position
+			duplicato.pivot_offset = controllo.pivot_offset
+			duplicato.rotation = controllo.rotation
+			duplicato.scale = controllo.scale
+			duplicato.clip_contents = controllo.clip_contents
+
+		if originale is AnimatedSprite2D:
+			var animato: AnimatedSprite2D = originale as AnimatedSprite2D
+			var sprite: Sprite2D = copia as Sprite2D
+			var frames: SpriteFrames = animato.sprite_frames
+			if frames != null and frames.has_animation(animato.animation):
+				if animato.frame < frames.get_frame_count(animato.animation):
+					sprite.texture = frames.get_frame_texture(animato.animation, animato.frame)
+			sprite.centered = animato.centered
+			sprite.offset = animato.offset
+			sprite.flip_h = animato.flip_h
+			sprite.flip_v = animato.flip_v
+		elif originale is Sprite2D:
+			var sorgente: Sprite2D = originale as Sprite2D
+			var destinazione: Sprite2D = copia as Sprite2D
+			destinazione.texture = sorgente.texture
+			destinazione.centered = sorgente.centered
+			destinazione.offset = sorgente.offset
+			destinazione.flip_h = sorgente.flip_h
+			destinazione.flip_v = sorgente.flip_v
+			destinazione.hframes = sorgente.hframes
+			destinazione.vframes = sorgente.vframes
+			destinazione.frame = sorgente.frame
+			destinazione.region_enabled = sorgente.region_enabled
+			destinazione.region_rect = sorgente.region_rect
+			destinazione.region_filter_clip_enabled = sorgente.region_filter_clip_enabled
 
 
 func _prepara() -> bool:
@@ -79,11 +159,7 @@ func _prepara() -> bool:
 		push_warning("SHIFTO: ZoomCamera non compatibile")
 		return false
 
-	# Una cattura per ciascun nodo monitor (nove in totale). I tre
-	# schermi delle celle condividono la stessa cattura. Cosi' un monitor
-	# non cattura per errore la cornice di un altro, anche se vicinissima.
-	main.visibility_layer = livello_main_originale | LIVELLI_MONITOR
-	var indice_livello: int = 1
+	# Una cattura indipendente per monitor; le tre celle condividono la loro.
 	for i in range(NOMI.size()):
 		var nome: String = NOMI[i]
 		if catture.has(nome):
@@ -91,12 +167,8 @@ func _prepara() -> bool:
 		var zona: Rect2 = RETTANGOLI[i]
 		if nome == "Interno_Celle":
 			zona = zona.merge(RETTANGOLI[4]).merge(RETTANGOLI[5])
-		var livello: int = 1 << indice_livello
-		indice_livello += 1
-		var originale: Node = monitor.get_node(NodePath(nome))
-		_imposta_livello(originale, livello)
+		var originale: CanvasItem = monitor.get_node(NodePath(nome)) as CanvasItem
 		var clic: Area2D = originale.get_node("ZoomClick") as Area2D
-		clic.input_pickable = false
 
 		var cattura := SubViewport.new()
 		cattura.canvas_item_default_texture_filter = Viewport.DEFAULT_CANVAS_ITEM_TEXTURE_FILTER_NEAREST
@@ -106,19 +178,34 @@ func _prepara() -> bool:
 		cattura.disable_3d = true
 		cattura.gui_disable_input = true
 		cattura.physics_object_picking = false
-		cattura.world_2d = get_viewport().find_world_2d()
-		cattura.canvas_cull_mask = livello
+		cattura.world_2d = World2D.new()
 		cattura.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 		add_child(cattura)
-		cattura.canvas_transform = Transform2D(0.0, -zona.position)
+
+		var origine := Node2D.new()
+		origine.position = -zona.position
+		cattura.add_child(origine)
+		_crea_copia(originale, origine)
 		catture[nome] = cattura
 		zone_cattura[nome] = zona
+		colori_originali[originale] = originale.modulate
+		clic_originali[clic] = clic.input_pickable
+
+	# Prima aggiorna tutte le copie, poi nasconde le immagini originali.
+	_sincronizza_copie()
+	for originale in colori_originali:
+		var sprite: CanvasItem = originale as CanvasItem
+		var colore: Color = sprite.modulate
+		colore.a = 0.0
+		sprite.modulate = colore
+	for clic in clic_originali:
+		(clic as Area2D).input_pickable = false
 
 	for i in range(RETTANGOLI.size()):
 		var r: Rect2 = RETTANGOLI[i]
 		var vista := Sprite2D.new()
 		vista.name = "Vista_Monitor_%d" % (i + 1)
-		vista.visibility_layer = LIVELLO_VISTA
+		vista.visibility_layer = 1
 		vista.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 		var cattura: SubViewport = catture[NOMI[i]]
 		var zona: Rect2 = zone_cattura[NOMI[i]]
@@ -153,7 +240,6 @@ func _prepara() -> bool:
 			elif NOMI[i] == "Angolo":
 				area.input_event.connect(Callable(evasione_a, "_on_angolo_input_event"))
 
-	get_viewport().canvas_cull_mask = maschera_originale & ~LIVELLI_MONITOR
 	attivo = true
 	return true
 
@@ -211,5 +297,9 @@ func mescola() -> void:
 
 
 func _exit_tree() -> void:
-	if attivo and is_instance_valid(get_viewport()):
-		get_viewport().canvas_cull_mask = maschera_originale
+	for originale in colori_originali:
+		if is_instance_valid(originale):
+			(originale as CanvasItem).modulate = colori_originali[originale]
+	for clic in clic_originali:
+		if is_instance_valid(clic):
+			(clic as Area2D).input_pickable = clic_originali[clic]
