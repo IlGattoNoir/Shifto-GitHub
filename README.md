@@ -58,3 +58,12 @@ Original recordings have been replaced with silent, approximately duration-match
 - `Musica&Sfx/risposta errata.mp3`
 - `Musica&Sfx/schiaffo.mp3`
 - `Musica&Sfx/sveglia.mp3`
+
+
+## Download and play
+
+SHIFTO is available for free on itch.io for Windows.
+
+[Download SHIFTO on itch.io](https://ilgattonero.itch.io/shifto)
+
+Enjoy your shift, and don't forget your coffee!
